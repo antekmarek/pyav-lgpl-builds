@@ -1,0 +1,42 @@
+name: Build (macOS, arm64 + x86_64)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  TAG: pyav-lgpl-19.0.2-n9.1
+
+jobs:
+  build:
+    name: macOS ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, runner: macos-15 }
+          - { arch: x86_64, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: FFmpeg (LGPL) + PyAV + checks
+        run: bash build_pyav_lgpl_mac.sh out
+
+      - name: Release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          A=${{ matrix.arch }}
+          mv out/FFmpeg_LICENSE_LGPLv3.txt "out/FFmpeg_LICENSE_LGPLv3-$A.txt"
+          mv out/dav1d_LICENSE_BSD2.txt "out/dav1d_LICENSE_BSD2-$A.txt"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "PyAV 19.0.2 on FFmpeg n9.1 (LGPL), macOS" --notes-file RELEASE_NOTES.md || true
+          gh release upload "$TAG" out/av-*.whl out/BUILD_INFO-mac-$A.txt "out/FFmpeg_LICENSE_LGPLv3-$A.txt" "out/dav1d_LICENSE_BSD2-$A.txt" --clobber
+          if [ "$A" = arm64 ]; then gh release upload "$TAG" out/*-source.tar.gz --clobber; fi

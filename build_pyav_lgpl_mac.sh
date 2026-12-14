@@ -46,6 +46,8 @@ PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" ./configure "${CONF[@]}"
 make -j"$(sysctl -n hw.ncpu)" >/dev/null
 make install >/dev/null
 cd "$ROOT"
+# PyAV finds FFmpeg through pkg-config, already when pip reads its source package
+export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 CFG="$(grep -h 'FFMPEG_CONFIGURATION' "$WORK/ffmpeg/config.h" | head -1)"
 case "$CFG" in *enable-gpl*|*enable-nonfree*|*libx264*|*libx265*) echo "STOP: GPL in the configuration: $CFG"; exit 1;; esac
 

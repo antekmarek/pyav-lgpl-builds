@@ -21,9 +21,14 @@ PREFIX="$WORK/prefix"
 rm -rf "$WORK" && mkdir -p "$WORK" "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 
-brew install nasm meson ninja pkgconf >/dev/null || true
+# meson + ninja from pip (ready-made for both chips); Homebrew only for the two small tools. On the Intel runner
+# Homebrew has no ready-made packages any more: its meson built Python, cmake and OpenSSL from source for an hour.
+python -m pip install --quiet meson ninja "cython>=3.1" setuptools wheel delocate
+export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+for t in nasm pkg-config; do
+  command -v "$t" >/dev/null || brew install "$([ "$t" = pkg-config ] && echo pkgconf || echo "$t")" >/dev/null || true
+done
 for t in nasm meson ninja pkg-config; do command -v "$t" >/dev/null || { echo "STOP: $t missing"; exit 1; }; done
-python -m pip install --quiet "cython>=3.1" setuptools wheel delocate
 
 echo "== dav1d $DAV1D_TAG (static, inside libavcodec)"
 git clone --quiet --depth 1 --branch "$DAV1D_TAG" https://code.videolan.org/videolan/dav1d.git "$WORK/dav1d"
